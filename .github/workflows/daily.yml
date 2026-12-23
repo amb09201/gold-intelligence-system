@@ -1,23 +1,17 @@
 name: Gold Intelligence Daily Run
+run-name: "Gold Intelligence - ${{ inputs.slot || 'manual' }}"
 
 on:
-  schedule:
-    # 08:00 AM IST = 02:30 UTC
-    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Timer slot in IST (leave blank for manual runs)'
+        required: false
+        type: string
 
-    # 10:00 AM IST = 04:30 UTC
-    - cron: '30 4 * * *'
-
-    # 12:00 PM IST = 06:30 UTC
-    - cron: '30 6 * * *'
-
-    # 02:00 PM IST = 08:30 UTC
-    - cron: '30 8 * * *'
-
-    # 04:00 PM IST = 10:30 UTC
-    - cron: '30 10 * * *'
-
-  workflow_dispatch: {}
+concurrency:
+  group: gold-intelligence-daily
+  cancel-in-progress: false
 
 jobs:
   run-gold-intelligence:
@@ -26,9 +20,9 @@ jobs:
     steps:
       - name: Show trigger and start time in IST
         env:
-          CRON_TRIGGER: ${{ github.event.schedule }}
+          SLOT: ${{ inputs.slot }}
         run: |
-          echo "Trigger: ${CRON_TRIGGER:-manual}"
+          echo "Trigger: ${SLOT:-manual}"
           TZ=Asia/Kolkata date '+Started: %d %b %Y, %I:%M:%S %p IST'
 
       - name: Check out repository
@@ -45,8 +39,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Write Google service account credentials
+        env:
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
         run: |
-          echo '${{ secrets.GOOGLE_CREDENTIALS }}' > service_account.json
+          printf '%s' "$GOOGLE_CREDENTIALS" > service_account.json
 
       - name: Run main script
         env:
